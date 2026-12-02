@@ -620,6 +620,49 @@ class ZoneAndRootTest(unittest.TestCase):
         self.assertEqual({}, dependencies)
 
 
+NESTED_TF = '''module "vm" {
+  source = "Azure/avm-res-compute-virtualmachine/azurerm"
+  source_image_reference = {
+    offer   = "WindowsServer"
+    version = "26100.3775.250406"
+  }
+  version = "0.21.0"
+  disks   = [{ source = "copy", version = "1" }]
+  nested  = { deeper = { version = "2" } }
+}
+'''
+
+
+class NestedTest(unittest.TestCase):
+    """A module's input can hold a `version` or a `source` of its own, which is not the module's (P46)."""
+
+    def test_only_the_block_s_own_arguments_name_its_dependency(self):
+        module = ("module", "vm", "Azure/avm-res-compute-virtualmachine/azurerm", "0.21.0")
+        self.assertEqual({2: module, 7: module}, facts.dependency_lines(NESTED_TF))
+
+    def test_the_module_s_bump_beside_an_image_version_is_its_dependency(self):
+        dependencies = {}
+        self.assertEqual([], facts._tf_dependencies(Tools(), "vm.tf", NESTED_TF,
+                                                    NESTED_TF.replace('"0.21.0"', '"0.22.1"'), set(), dependencies))
+        self.assertEqual([("Azure/avm-res-compute-virtualmachine/azurerm", "0.21.0", "0.22.1")],
+                         [(d["address"], d["from"], d["to"]) for d in dependencies.values()])
+
+    def test_an_entry_s_own_arguments_name_its_dependency(self):
+        # The entry is three blocks deep, so its own body is not the outermost block's.
+        text = ('terraform {\n  required_providers {\n    a = {\n      source = "x/a"\n      meta = {\n'
+                '        version = "9"\n      }\n      version = "1.0"\n    }\n  }\n}\n')
+        entry = ("provider", "a", "x/a", "1.0")
+        self.assertEqual({4: entry, 8: entry}, facts.dependency_lines(text))
+
+    def test_the_image_version_is_no_dependency(self):
+        dependencies = {}
+        self.assertEqual(['    version = "26100.4061.250605"'],
+                         facts._tf_dependencies(Tools(), "vm.tf", NESTED_TF,
+                                                NESTED_TF.replace("26100.3775.250406", "26100.4061.250605"), set(),
+                                                dependencies))
+        self.assertEqual({}, dependencies)
+
+
 
 INVENTORY_LS = ("git", "ls-files", "-z", "--", "*.tf", "*.terraform.lock.hcl", ".terraform.lock.hcl")
 VERSIONS_TF = """terraform {

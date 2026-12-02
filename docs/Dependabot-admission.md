@@ -500,7 +500,7 @@ contents; the log of the input document leaves them out, as it leaves out `chang
 | Fact | Source | On failure |
 |---|---|---|
 | the change | `git diff --raw -z -M HEAD^1 HEAD` (statuses, renames, mode changes) and `git show <rev>:<path>`, in the `create-matrix` checkout (fetch depth 2); a `.tf` file's changed lines are paired, a lock file is parsed before and after | `create-matrix` fails |
-| where a changed line belongs | a scan of the `.tf` file that skips strings, comments and heredocs and maps each `version` or `source` argument to its `module` block or `required_providers` entry, written on several lines or on one | — |
+| where a changed line belongs | a scan of the `.tf` file that skips strings, comments and heredocs and maps each `version` or `source` argument to its `module` block or `required_providers` entry, written on several lines or on one; only the block's own arguments, never those of an object nested in it (P46) | — |
 | a module's package | its source classified: a registry module's namespace, name and provider; a GitHub repository's owner and name, `.git` dropped without case; never the subdirectory or the ref. A hold matches it (§4.6) | — |
 | the directories with a committed lock | `git ls-files` | `create-matrix` fails |
 | the time of the run | the adapter's clock, in UTC, once per run (the core reads no clock) | — |
@@ -818,6 +818,7 @@ not a hold that does nothing.
 | P43 | The module workflow's docs commit starts a run the admission does not judge (D22). | A hold landing between Dependabot's admitted run and the docs commit is on the base the App's run merges against. | Module auto-merge's rule 8 applies it (D30); the App's run still validates and tests the held version (R7), and only the merge is stopped. |
 | P44 | A module's new version can require a provider version the lock does not have. | Under D10 `init` fails (P8); moving the lock to satisfy it can move it into a hold, which no admission judges, since the change is a person's. | The audit warns on that person's pull request (D27). |
 | P45 | The `allow` help named what to add by splitting the dependency's source on `/`. | For a GitHub source it said to add `github.com/<owner>` (or `git::https:/`), an entry that passes validation but matches nothing, so the pull request stayed refused after the reader did as told. | The `allow` check carries the entry it compared, the owner and repository the adapter read, and the help names that (§9). |
+| P46 | The scan took every `version` and `source` argument between a `module` block's braces as the module's, those of the objects in its inputs too, and the last one won. | A module call whose input holds a literal `version`, as a virtual machine module's `source_image_reference` does, had its own `version` line traced to nothing: Dependabot's bump of the module was refused as a version changed outside a module block. | Only a block's own arguments are read; a block or object nested in it is blanked but for its newlines (§8). |
 
 ## 17. Tests
 

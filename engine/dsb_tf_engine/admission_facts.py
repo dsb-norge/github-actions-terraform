@@ -139,15 +139,24 @@ _STRING = re.compile(r'(?:^|[,{])[ \t]*(source|version)[ \t]*=[ \t]*"([^"]*)"', 
 
 
 def _opens(text):
-    """(line number, header before the brace, line of the closing brace) of every block and object."""
+    """(line number, header before the brace, line of the closing brace, own body) of every block and object. The own
+    body is the text between the braces with every block or object nested in it blanked but for its newlines, so an
+    argument found in it is the block's own, on its line: a module's input can hold a `version` or a `source` of its
+    own, a virtual machine image's `version`, that is not the module's (P46)."""
     stack, spans, line, start = [], [], 1, 0
     for match in _TOKEN.finditer(text):
         token = match.group(0)
         if token == "{":
-            stack.append((line, text[start:match.start()].strip(), match.end()))
+            if stack:
+                # The parent's own text ends at this brace, until the nested block closes.
+                stack[-1][3].append(text[stack[-1][2]:match.start()])
+            stack.append([line, text[start:match.start()].strip(), match.end(), []])
         elif token == "}" and stack:
-            opened, header, body = stack.pop()
-            spans.append((opened, header, line, text[body:match.start()]))
+            opened, header, resume, own = stack.pop()
+            spans.append((opened, header, line, "".join(own) + text[resume:match.start()]))
+            if stack:
+                stack[-1][3].append("\n" * (line - opened))
+                stack[-1][2] = match.end()
         else:
             # A newline, a comment, a heredoc or a string. A header is what follows the last newline, comment or
             # heredoc on its line; a quoted label is part of it.
@@ -159,7 +168,8 @@ def _opens(text):
 
 def dependency_lines(text):
     """{line number of a `version` or `source` argument: (kind, name, source, version)} for every module block and
-    required_providers entry, so a changed line can be traced to its dependency."""
+    required_providers entry, so a changed line can be traced to its dependency. Only the block's own arguments
+    count, never those of an object nested in it."""
     found = {}
     for opened, header, closed, body in _opens(text):
         module = _MODULE.fullmatch(header)
