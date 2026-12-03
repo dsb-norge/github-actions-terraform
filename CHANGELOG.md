@@ -6,6 +6,13 @@ calling repository pins `@v1`, which moves to every v1 release, or an exact `@v1
 What changed from v0 to v1 as a whole, and how to move, is
 [docs/V1-changes.md](docs/V1-changes.md) and the migration guides it links.
 
+## [1.17.2](https://github.com/dsb-norge/github-actions-terraform/compare/v1.17.1...v1.17.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* the admission reads a module's own version, not its inputs' ([658b1d6](https://github.com/dsb-norge/github-actions-terraform/commit/658b1d6141145782862c5630c79a86cfd4068432))
+
 ## [1.17.1](https://github.com/dsb-norge/github-actions-terraform/compare/v1.17.0...v1.17.1) (2026-10-29)
 
 
